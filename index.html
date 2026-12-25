@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Cosmic Core Clicker</title>
+  <style>
+    :root {
+      --bg-dark: #090a12; --bg-panel: #131626; --bg-card: #1b2038; --bg-card-hover: #242b4a;
+      --border-subtle: #2c355c; --accent-primary: #38bdf8; --accent-glow: rgba(56, 189, 248, 0.45);
+      --accent-gold: #fbbf24; --accent-purple: #c084fc; --accent-green: #4ade80; --accent-red: #f87171;
+      --text-main: #f8fafc; --text-muted: #94a3b8;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      background-color: var(--bg-dark); color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    #fxCanvas { position: fixed; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
+    .app-shell {
+      position: relative; z-index: 2; display: flex; flex-direction: column; height: 100vh; max-width: 520px; margin: 0 auto;
+      background: linear-gradient(180deg, rgba(19, 22, 38, 0.75) 0%, rgba(9, 10, 18, 0.92) 100%);
+      border-left: 1px solid rgba(44, 53, 92, 0.4); border-right: 1px solid rgba(44, 53, 92, 0.4);
+    }
+    .hud-header { padding: 12px 16px 10px 16px; background: rgba(19, 22, 38, 0.92); border-bottom: 1px solid var(--border-subtle); }
+    .hud-top-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+    .game-title { font-size: 13px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: var(--accent-primary); }
+    .hud-controls { display: flex; gap: 6px; align-items: center; }
+    .icon-btn { background: var(--bg-card); border: 1px solid var(--border-subtle); color: var(--text-main); border-radius: 8px; padding: 5px 9px; font-size: 11px; font-weight: 700; cursor: pointer; }
+    .icon-btn:active { transform: scale(0.95); }
+    .yt-wrap { display: flex; justify-content: center; margin-top: 8px; }
+    .yt-btn {
+      background: linear-gradient(180deg, #ff0000 0%, #cc0000 100%); border: 1px solid rgba(255, 255, 255, 0.25); color: #ffffff;
+      border-radius: 999px; padding: 6px 14px; font-size: 12px; font-weight: 800; letter-spacing: 0.3px; text-decoration: none;
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px; box-shadow: 0 3px 12px rgba(255, 0, 0, 0.4);
+    }
+    .yt-btn svg { width: 16px; height: 16px; fill: #ffffff; flex-shrink: 0; }
+    .yt-btn:active { transform: scale(0.95); }
+    .currency-display { text-align: center; padding: 4px 0; }
+    .energy-value { font-size: 36px; font-weight: 900; line-height: 1.1; color: #38bdf8; }
+    .energy-sub { font-size: 13px; color: var(--text-muted); margin-top: 3px; display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; }
+    .stat-pill { color: var(--text-main); font-weight: 700; }
+    .dm-badge { color: var(--accent-purple); font-weight: 800; }
+    .buff-bar { display: none; margin-top: 8px; background: rgba(245, 158, 11, 0.25); border: 1px solid var(--accent-gold); border-radius: 8px; padding: 5px 10px; text-align: center; font-size: 12px; font-weight: 800; color: var(--accent-gold); }
+    .core-stage { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 14px; min-height: 205px; border-bottom: 1px solid var(--border-subtle); background: radial-gradient(circle at center, rgba(56, 189, 248, 0.12) 0%, transparent 70%); }
+    .combo-container { width: 210px; margin-bottom: 12px; text-align: center; }
+    .combo-label { font-size: 11px; font-weight: 800; text-transform: uppercase; color: var(--accent-gold); margin-bottom: 4px; height: 14px; }
+    .combo-track { width: 100%; height: 6px; background: rgba(255, 255, 255, 0.1); border-radius: 99px; overflow: hidden; }
+    .combo-fill { width: 0%; height: 100%; background: linear-gradient(90deg, #38bdf8, #fbbf24, #f87171); transition: width 0.08s linear; }
+    .core-wrapper { position: relative; width: 156px; height: 156px; display: flex; align-items: center; justify-content: center; }
+    .orbit-ring { position: absolute; width: 184px; height: 184px; border-radius: 50%; border: 1px dashed rgba(56, 189, 248, 0.3); pointer-events: none; animation: spinOrbit 18s linear infinite; }
+    .orbit-dot { position: absolute; width: 10px; height: 10px; border-radius: 50%; background: var(--accent-primary); box-shadow: 0 0 8px var(--accent-primary); }
+    @keyframes spinOrbit { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    .core-btn {
+      position: relative; width: 142px; height: 142px; border-radius: 50%; border: 4px solid #7dd3fc;
+      background: radial-gradient(circle at 32% 28%, #e0f2fe 0%, #38bdf8 38%, #0284c7 78%, #0c4a6e 100%);
+      box-shadow: 0 0 30px var(--accent-glow), inset 0 0 20px rgba(255, 255, 255, 0.5);
+      cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; transition: transform 0.05s ease; z-index: 3;
+    }
+    .core-btn:active { transform: scale(0.91); }
+    .core-btn.frenzy-mode { border-color: #fde68a; background: radial-gradient(circle at 32% 28%, #fef3c7 0%, #fbbf24 40%, #d97706 80%, #78350f 100%); box-shadow: 0 0 42px rgba(251, 191, 36, 0.75); }
+    .core-icon { font-size: 38px; line-height: 1; }
+    .core-tap-hint { font-size: 11px; font-weight: 900; letter-spacing: 1.5px; color: #082f49; margin-top: 6px; text-transform: uppercase; }
+    .golden-comet { position: fixed; z-index: 50; width: 54px; height: 54px; border-radius: 50%; background: radial-gradient(circle, #fef08a, #f59e0b); border: 3px solid #ffffff; box-shadow: 0 0 24px #fbbf24; display: flex; align-items: center; justify-content: center; font-size: 26px; cursor: pointer; }
+    .nav-tabs { display: grid; grid-template-columns: repeat(4, 1fr); background: var(--bg-panel); border-bottom: 1px solid var(--border-subtle); }
+    .nav-tab { background: transparent; border: none; border-bottom: 3px solid transparent; color: var(--text-muted); padding: 11px 4px; font-size: 12px; font-weight: 800; cursor: pointer; }
+    .nav-tab.active { color: var(--accent-primary); border-bottom-color: var(--accent-primary); background: rgba(56, 189, 248, 0.08); }
+    .tab-content { flex: 1; overflow-y: auto; padding: 12px 14px 36px 14px; -webkit-overflow-scrolling: touch; }
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+    .bulk-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; background: var(--bg-panel); padding: 8px 10px; border-radius: 10px; border: 1px solid var(--border-subtle); }
+    .bulk-label { font-size: 12px; font-weight: 700; color: var(--text-muted); }
+    .bulk-group { display: flex; gap: 6px; }
+    .bulk-btn { background: var(--bg-card); border: 1px solid var(--border-subtle); color: var(--text-muted); border-radius: 6px; padding: 4px 10px; font-size: 12px; font-weight: 800; cursor: pointer; }
+    .bulk-btn.active { background: var(--accent-primary); color: #082f49; border-color: var(--accent-primary); }
+    .card-list { display: flex; flex-direction: column; gap: 10px; }
+    .upgrade-card { display: flex; align-items: center; justify-content: space-between; background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 12px; padding: 11px 12px; text-align: left; color: var(--text-main); cursor: pointer; }
+    .upgrade-card:disabled { opacity: 0.48; cursor: not-allowed; }
+    .upg-left { display: flex; align-items: center; gap: 11px; flex: 1; min-width: 0; }
+    .upg-emoji { width: 42px; height: 42px; border-radius: 10px; background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.25); display: flex; align-items: center; justify-content: center; font-size: 22px; flex-shrink: 0; }
+    .upg-details { min-width: 0; }
+    .upg-title-row { display: flex; align-items: center; gap: 6px; }
+    .upg-name { font-size: 14px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .upg-lvl { font-size: 11px; font-weight: 800; background: rgba(255, 255, 255, 0.1); padding: 2px 6px; border-radius: 6px; color: var(--accent-primary); }
+    .upg-effect { font-size: 12px; color: var(--text-muted); margin-top: 3px; }
+    .upg-cost-box { background: rgba(251, 191, 36, 0.14); border: 1px solid rgba(251, 191, 36, 0.35); color: var(--accent-gold); font-weight: 800; font-size: 13px; padding: 7px 10px; border-radius: 9px; text-align: right; flex-shrink: 0; margin-left: 8px; }
+    .upg-buy-qty { display: block; font-size: 10px; color: var(--text-muted); font-weight: 700; }
+    .prestige-hero { background: linear-gradient(135deg, rgba(192, 132, 252, 0.18), rgba(56, 189, 248, 0.12)); border: 1px solid rgba(192, 132, 252, 0.45); border-radius: 14px; padding: 16px; text-align: center; margin-bottom: 14px; }
+    .prestige-hero h3 { margin: 0 0 6px 0; font-size: 18px; color: var(--accent-purple); }
+    .prestige-hero p { margin: 0 0 12px 0; font-size: 13px; color: var(--text-muted); line-height: 1.4; }
+    .prestige-gain { font-size: 22px; font-weight: 900; color: #e9d5ff; margin-bottom: 12px; }
+    .prestige-btn { width: 100%; padding: 12px; border-radius: 10px; border: none; background: linear-gradient(90deg, #a855f7, #6366f1); color: #ffffff; font-size: 15px; font-weight: 900; cursor: pointer; }
+    .prestige-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .section-heading { font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px; color: var(--text-muted); margin: 14px 0 8px 0; }
+    .ach-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 9px; }
+    .ach-card { background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 11px; padding: 10px; opacity: 0.45; }
+    .ach-card.unlocked { opacity: 1; border-color: var(--accent-green); background: linear-gradient(180deg, rgba(74, 222, 128, 0.12), var(--bg-card)); }
+    .ach-top { display: flex; align-items: center; gap: 7px; margin-bottom: 4px; }
+    .ach-icon { font-size: 18px; }
+    .ach-name { font-size: 12px; font-weight: 800; }
+    .ach-desc { font-size: 11px; color: var(--text-muted); line-height: 1.3; }
+    .stat-row { display: flex; justify-content: space-between; padding: 10px 12px; background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 9px; margin-bottom: 8px; font-size: 13px; }
+    .stat-row span:first-child { color: var(--text-muted); }
+    .stat-row span:last-child { font-weight: 800; color: var(--text-main); }
+    .danger-btn { width: 100%; margin-top: 12px; padding: 11px; border-radius: 10px; border: 1px solid var(--accent-red); background: rgba(248, 113, 113, 0.12); color: var(--accent-red); font-weight: 800; font-size: 13px; cursor: pointer; }
+    .float-num { position: fixed; pointer-events: none; font-weight: 900; font-size: 19px; color: #7dd3fc; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.7); z-index: 40; animation: floatRise 0.75s ease-out forwards; }
+    .float-num.crit { font-size: 25px; color: var(--accent-gold); }
+    @keyframes floatRise { 0% { opacity: 1; transform: translateY(0) scale(0.85); } 100% { opacity: 0; transform: translateY(-65px) scale(0.95); } }
+    .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%) translateY(90px); background: #1e293b; border: 1px solid var(--accent-green); color: #ffffff; padding: 10px 16px; border-radius: 12px; font-size: 13px; font-weight: 800; z-index: 100; transition: transform 0.3s ease; white-space: nowrap; }
+    .toast.show { transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+  <canvas id="fxCanvas"></canvas>
+  <div class="app-shell">
+    <header class="hud-header">
+      <div class="hud-top-row">
+        <div class="game-title">⚛️ COSMIC CORE</div>
+        <div class="hud-controls">
+          <button class="icon-btn" id="soundToggleBtn" onclick="toggleSound()">🔊 SFX</button>
+          <button class="icon-btn" onclick="manualSave()">💾 Save</button>
+        </div>
+      </div>
+      <div class="currency-display">
+        <div class="energy-value" id="energyDisplay">0</div>
+        <div class="energy-sub">
+          <span>Tap: <span class="stat-pill" id="tapPowerDisplay">+1</span></span>
+          <span>Auto: <span class="stat-pill" id="cpsDisplay">+0/s</span></span>
+          <span class="dm-badge" id="dmDisplay">🔮 0 DM</span>
+        </div>
+        <div class="yt-wrap">
+          <a class="yt-btn" href="https://youtube.com" target="_blank" rel="noopener noreferrer" onclick="claimCreatorBoost()">
+            <svg viewBox="0 0 24 24"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>
+            <span>@KlayJES_GAMING</span>
+          </a>
+        </div>
+      </div>
+      <div class="buff-bar" id="buffBar">☄️ COMET FRENZY! 3x ALL PRODUCTION (<span id="buffTimer">15</span>s)</div>
+    </header>
+
+    <section class="core-stage">
+      <div class="combo-container">
+        <div class="combo-label" id="comboLabel">Tap Fast for Combo Bonus</div>
+        <div class="combo-track"><div class="combo-fill" id="comboFill"></div></div>
+      </div>
+      <div class="core-wrapper">
+        <div class="orbit-ring" id="orbitRing"></div>
+        <button class="core-btn" id="coreBtn">
+          <span class="core-icon" id="coreIcon">💠</span>
+          <span class="core-tap-hint">Charge Core</span>
+        </button>
+      </div>
+    </section>
+
+    <nav class="nav-tabs">
+      <button class="nav-tab active" data-tab="upgrades" onclick="switchTab('upgrades')">⚡ Upgrades</button>
+      <button class="nav-tab" data-tab="prestige" onclick="switchTab('prestige')">🔮 Rebirth</button>
+      <button class="nav-tab" data-tab="achievements" onclick="switchTab('achievements')">🏆 Awards</button>
+      <button class="nav-tab" data-tab="stats" onclick="switchTab('stats')">📊 Stats</button>
+    </nav>
+
+    <main class="tab-content">
+      <div class="tab-pane active" id="tab-upgrades">
+        <div class="bulk-bar">
+          <span class="bulk-label">Buy Amount:</span>
+          <div class="bulk-group">
+            <button class="bulk-btn active" id="bulk-1" onclick="setBulk(1)">1x</button>
+            <button class="bulk-btn" id="bulk-10" onclick="setBulk(10)">10x</button>
+            <button class="bulk-btn" id="bulk-max" onclick="setBulk('max')">MAX</button>
+          </div>
+        </div>
+        <div class="card-list" id="upgradeList"></div>
+      </div>
+
+      <div class="tab-pane" id="tab-prestige">
+        <div class="prestige-hero">
+          <h3>🌌 Cosmic Rebirth</h3>
+          <p>Collapse your reactor to harvest <strong>Dark Matter (DM)</strong>. Each DM permanently boosts all energy by <strong>+25%</strong>.</p>
+          <div class="prestige-gain" id="prestigeGainText">+0 Dark Matter</div>
+          <button class="prestige-btn" id="prestigeBtn" onclick="triggerPrestige()">Rebirth Locked (Need 100K Run Energy)</button>
+        </div>
+        <div class="section-heading">Dark Matter Tech Tree</div>
+        <div class="card-list" id="perkList"></div>
+      </div>
+
+      <div class="tab-pane" id="tab-achievements">
+        <div class="section-heading" id="achCounterHeading">Unlocked: 0 / 18</div>
+        <div class="ach-grid" id="achievementGrid"></div>
+      </div>
+
+      <div class="tab-pane" id="tab-stats">
+        <div class="section-heading">Reactor Telemetry</div>
+        <div id="statsContainer"></div>
+        <button class="danger-btn" onclick="hardReset()">⚠️ Wipe All Save Data</button>
+      </div>
+    </main>
+  </div>
+
+  <div class="toast" id="toastEl">Achievement Unlocked!</div>
+  <script>
+    const UPGRADE_CATALOG = [
+      { id: "plasma_finger", name: "Plasma Finger", emoji: "👆", type: "tap", baseCost: 15, costMult: 1.18, power: 1, desc: "+1 Base Tap Power" },
+      { id: "nano_drone", name: "Nano Drone", emoji: "🛸", type: "auto", baseCost: 50, costMult: 1.16, power: 2, desc: "+2 Energy / sec" },
+      { id: "solar_sail", name: "Solar Sail", emoji: "⛵", type: "auto", baseCost: 300, costMult: 1.17, power: 12, desc: "+12 Energy / sec" },
+      { id: "pulse_gloves", name: "Pulse Gauntlet", emoji: "🧤", type: "tap", baseCost: 1100, costMult: 1.22, power: 25, desc: "+25 Base Tap Power" },
+      { id: "fusion_ring", name: "Fusion Ring", emoji: "💫", type: "auto", baseCost: 4500, costMult: 1.18, power: 95, desc: "+95 Energy / sec" },
+      { id: "star_forge", name: "Star Forge", emoji: "🔥", type: "auto", baseCost: 28000, costMult: 1.19, power: 540, desc: "+540 Energy / sec" },
+      { id: "quantum_core", name: "Quantum Core", emoji: "⚛️", type: "tap", baseCost: 125000, costMult: 1.25, power: 1400, desc: "+1,400 Base Tap Power" },
+      { id: "multiverse_engine", name: "Multiverse Engine", emoji: "🌌", type: "auto", baseCost: 650000, costMult: 1.20, power: 8200, desc: "+8,200 Energy / sec" }
+    ];
+
+    const PRESTIGE_PERKS = [
+      { id: "crit_mastery", name: "Overcharged Crits", emoji: "⚡", maxLevel: 5, baseCost: 2, costMult: 2, desc: "+4% Critical Tap Chance & +1x Crit Damage" },
+      { id: "discount_blueprint", name: "Cosmic Blueprints", emoji: "📐", maxLevel: 5, baseCost: 3, costMult: 2, desc: "-6% Upgrade Costs across all tiers" },
+      { id: "comet_magnet", name: "Comet Magnet", emoji: "☄️", maxLevel: 4, baseCost: 4, costMult: 2.5, desc: "Golden Comets spawn 20% faster & last +4s" },
+      { id: "starter_boost", name: "Warp Ignition", emoji: "🚀", maxLevel: 5, baseCost: 2, costMult: 2, desc: "Start every Rebirth with +2,500 bonus Energy" }
+    ];
+
+    const ACHIEVEMENTS = [
+      { id: "tap_1", name: "First Spark", icon: "✨", desc: "Tap the core 1 time", check: function(s) { return s.totalTaps >= 1; } },
+      { id: "tap_100", name: "Button Masher", icon: "👆", desc: "Reach 100 total taps", check: function(s) { return s.totalTaps >= 100; } },
+      { id: "tap_1000", name: "Hyper Finger", icon: "⚡", desc: "Reach 1,000 total taps", check: function(s) { return s.totalTaps >= 1000; } },
+      { id: "tap_5000", name: "Kinetic Legend", icon: "🔥", desc: "Reach 5,000 total taps", check: function(s) { return s.totalTaps >= 5000; } },
+      { id: "eng_1k", name: "Kilowatt", icon: "🔋", desc: "Earn 1,000 lifetime energy", check: function(s) { return s.lifetimeEnergy >= 1000; } },
+      { id: "eng_100k", name: "Megawatt", icon: "💡", desc: "Earn 100,000 lifetime energy", check: function(s) { return s.lifetimeEnergy >= 100000; } },
+      { id: "eng_10m", name: "Gigawatt", icon: "☀️", desc: "Earn 10M lifetime energy", check: function(s) { return s.lifetimeEnergy >= 10000000; } },
+      { id: "eng_1b", name: "Supernova", icon: "💥", desc: "Earn 1B lifetime energy", check: function(s) { return s.lifetimeEnergy >= 1000000000; } },
+      { id: "cps_100", name: "Automation", icon: "🤖", desc: "Reach 100 Energy/sec", check: function() { return getEffectiveCPS() >= 100; } },
+      { id: "cps_10k", name: "Factory Planet", icon: "🪐", desc: "Reach 10,000 Energy/sec", check: function() { return getEffectiveCPS() >= 10000; } },
+      { id: "cps_500k", name: "Dyson Sphere", icon: "🌞", desc: "Reach 500,000 Energy/sec", check: function() { return getEffectiveCPS() >= 500000; } },
+      { id: "upg_25", name: "Builder", icon: "🛠️", desc: "Own 25 total upgrades", check: function() { return getTotalUpgradeLevels() >= 25; } },
+      { id: "upg_100", name: "Architect", icon: "🏗️", desc: "Own 100 total upgrades", check: function() { return getTotalUpgradeLevels() >= 100; } },
+      { id: "upg_250", name: "Grand Engineer", icon: "⚙️", desc: "Own 250 total upgrades", check: function() { return getTotalUpgradeLevels() >= 250; } },
+      { id: "combo_max", name: "Overdrive", icon: "🏎️", desc: "Hit a 2.0x Tap Combo", check: function(s) { return s.maxComboReached >= 2.0; } },
+      { id: "comet_1", name: "Star Catcher", icon: "☄️", desc: "Catch a Golden Comet", check: function(s) { return s.cometsCaught >= 1; } },
+      { id: "rebirth_1", name: "Reborn", icon: "🔮", desc: "Complete your first Rebirth", check: function(s) { return s.rebirths >= 1; } },
+      { id: "rebirth_5", name: "Time Lord", icon: "⏳", desc: "Complete 5 Rebirths", check: function(s) { return s.rebirths >= 5; } }
+    ];
+
+    const CORE_EVOLUTIONS = [
+      { min: 0, icon: "💠", border: "#7dd3fc", bg: "radial-gradient(circle at 32% 28%, #e0f2fe 0%, #38bdf8 38%, #0284c7 78%, #0c4a6e 100%)" },
+      { min: 10000, icon: "⚡", border: "#fde047", bg: "radial-gradient(circle at 32% 28%, #fef9c3 0%, #eab308 38%, #a16207 78%, #422006 100%)" },
+      { min: 1000000, icon: "🔥", border: "#fdba74", bg: "radial-gradient(circle at 32% 28%, #ffedd5 0%, #f97316 38%, #c2410c 78%, #431407 100%)" },
+      { min: 100000000, icon: "🔮", border: "#e9d5ff", bg: "radial-gradient(circle at 32% 28%, #f3e8ff 0%, #a855f7 38%, #6b21a8 78%, #2e1065 100%)" },
+      { min: 10000000000, icon: "🌌", border: "#6ee7b7", bg: "radial-gradient(circle at 32% 28%, #d1fae5 0%, #10b981 38%, #047857 78%, #022c22 100%)" }
+    ];
+
+    const SAVE_KEY = "cosmicCoreClicker_v3";
+    const OWNER_SECRET_CODE = "KLAYJES2026";
+    let memoryBackup = null;
+
+    function createDefaultState() {
+      const upgrades = {};
+      UPGRADE_CATALOG.forEach(function(u) { upgrades[u.id] = 0; });
+      const perks = {};
+      PRESTIGE_PERKS.forEach(function(p) { perks[p.id] = 0; });
+      return {
+        energy: 0, runEnergy: 0, lifetimeEnergy: 0, darkMatter: 0, rebirths: 0,
+        totalTaps: 0, critTaps: 0, cometsCaught: 0, maxComboReached: 1.0, soundEnabled: true,
+        upgrades: upgrades, perks: perks, unlockedAchievements: [], redeemedCodes: [],
+        lastDailyDate: "", dailyStreak: 0, isOwnerUnlocked: false, lastSavedAt: Date.now()
+      };
+    }
+
+    function loadGame() {
+      const def = createDefaultState();
+      try {
+        const raw = window.localStorage.getItem(SAVE_KEY);
+        if (!raw) return memoryBackup || def;
+        const parsed = JSON.parse(raw);
+        return Object.assign({}, def, parsed, {
+          upgrades: Object.assign({}, def.upgrades, parsed.upgrades || {}),
+          perks: Object.assign({}, def.perks, parsed.perks || {}),
+          unlockedAchievements: Array.isArray(parsed.unlockedAchievements) ? parsed.unlockedAchievements : [],
+          redeemedCodes: Array.isArray(parsed.redeemedCodes) ? parsed.redeemedCodes : []
+        });
+      } catch (e) { return memoryBackup || def; }
+    }
+
+    function saveGame() {
+      state.lastSavedAt = Date.now();
+      memoryBackup = JSON.parse(JSON.stringify(state));
+      try { window.localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) {}
+    }
+
+    let state = loadGame();
+    let bulkMode = 1, comboValue = 0, lastTapTime = 0, frenzyTimeLeft = 0, activeCometEl = null, nextCometTimer = 25;
+    let bossActive = false, bossHP = 0, bossMaxHP = 0, bossTimer = 0;
+
+    function manualSave() { saveGame(); showToast("💾 Game Saved!"); playSound("ui"); }
+
+    function hardReset() {
+      try { window.localStorage.removeItem(SAVE_KEY); } catch (e) {}
+      memoryBackup = null;
+      const keepOwner = state.isOwnerUnlocked;
+      state = createDefaultState();
+      state.isOwnerUnlocked = keepOwner;
+      frenzyTimeLeft = 0; comboValue = 0;
+      buildUpgradeCards(); buildPerkCards(); buildAchievementCards(); updateOrbitDots(); updateAllUI();
+      showToast("🔄 Save Data Reset");
+    }
+
+    const NUMBER_SUFFIXES = ["", "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "Dc"];
+    function formatNumber(num) {
+      if (num < 1000) return Math.floor(num).toLocaleString();
+      const tier = Math.floor(Math.log10(Math.abs(num)) / 3);
+      if (tier >= NUMBER_SUFFIXES.length) return num.toExponential(2);
+      const scale = Math.pow(10, tier * 3);
+      const scaled = num / scale;
+      return scaled.toFixed(scaled < 10 ? 2 : scaled < 100 ? 1 : 0) + NUMBER_SUFFIXES[tier];
+    }
+
+    function getGlobalMultiplier() { return (1 + state.darkMatter * 0.25) * (1 + state.unlockedAchievements.length * 0.02) * (frenzyTimeLeft > 0 ? 3 : 1); }
+    function getComboMultiplier() { const m = 1 + (comboValue / 100); if (m > state.maxComboReached) state.maxComboReached = m; return m; }
+    function getBaseTapPower() { let b = 1; UPGRADE_CATALOG.forEach(function(u) { if (u.type === "tap") b += state.upgrades[u.id] * u.power; }); return b; }
+    function getEffectiveTapPower() { return getBaseTapPower() * getGlobalMultiplier() * getComboMultiplier(); }
+    function getBaseCPS() { let c = 0; UPGRADE_CATALOG.forEach(function(u) { if (u.type === "auto") c += state.upgrades[u.id] * u.power; }); return c; }
+    function getEffectiveCPS() { return getBaseCPS() * getGlobalMultiplier(); }
+    function getCritChance() { return 0.05 + (state.perks.crit_mastery * 0.04); }
+    function getCritMultiplier() { return 3 + (state.perks.crit_mastery * 1); }
+    function getCostDiscount() { return Math.max(0.5, 1 - (state.perks.discount_blueprint * 0.06)); }
+    function getUpgradeSingleCost(upg, lvl) { return Math.floor(upg.baseCost * Math.pow(upg.costMult, lvl) * getCostDiscount()); }
+
+    function getBulkPurchaseInfo(upg) {
+      const cur = state.upgrades[upg.id];
+      if (bulkMode === 1) return { qty: 1, cost: getUpgradeSingleCost(upg, cur) };
+      if (bulkMode === 10) { let t = 0; for (let i = 0; i < 10; i++) t += getUpgradeSingleCost(upg, cur + i); return { qty: 10, cost: t }; }
+      let q = 0, t = 0;
+      while (q < 500) { const nc = getUpgradeSingleCost(upg, cur + q); if (t + nc <= state.energy) { t += nc; q++; } else break; }
+      return q === 0 ? { qty: 1, cost: getUpgradeSingleCost(upg, cur) } : { qty: q, cost: t };
+    }
+
+    function getTotalUpgradeLevels() { let t = 0; for (const k in state.upgrades) t += state.upgrades[k]; return t; }
+    function getPendingDarkMatter() { return state.runEnergy < 100000 ? 0 : Math.floor(Math.pow(state.runEnergy / 100000, 0.55)); }
+
+    let audioCtx = null;
+    function initAudio() {
+      try {
+        if (!audioCtx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) audioCtx = new AC(); }
+        if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+      } catch (e) {}
+    }
+
+    function toggleSound() {
+      state.soundEnabled = !state.soundEnabled;
+      document.getElementById("soundToggleBtn").innerText = state.soundEnabled ? "🔊 SFX" : "🔇 Mute";
+      if (state.soundEnabled) { initAudio(); playSound("ui"); }
+      saveGame();
+    }
+
+    function playSound(type) {
+      if (!state.soundEnabled) return;
+      initAudio();
+      if (!audioCtx) return;
+      try {
+        const now = audioCtx.currentTime, osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        if (type === "tap") {
+          const p = 280 + (comboValue * 3.2); osc.type = "triangle"; osc.frequency.setValueAtTime(p, now); osc.frequency.exponentialRampToValueAtTime(p * 1.45, now + 0.07);
+          gain.gain.setValueAtTime(0.12, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08); osc.start(now); osc.stop(now + 0.08);
+        } else if (type === "crit") {
+          osc.type = "sawtooth"; osc.frequency.setValueAtTime(520, now); osc.frequency.exponentialRampToValueAtTime(980, now + 0.14);
+          gain.gain.setValueAtTime(0.16, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15); osc.start(now); osc.stop(now + 0.15);
+        } else if (type === "buy") {
+          osc.type = "sine"; osc.frequency.setValueAtTime(440, now); osc.frequency.setValueAtTime(660, now + 0.06);
+          gain.gain.setValueAtTime(0.14, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16); osc.start(now); osc.stop(now + 0.16);
+        } else if (type === "comet") {
+          osc.type = "sine"; osc.frequency.setValueAtTime(587, now); osc.frequency.setValueAtTime(880, now + 0.08); osc.frequency.setValueAtTime(1174, now + 0.16);
+          gain.gain.setValueAtTime(0.18, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32); osc.start(now); osc.stop(now + 0.32);
+        } else if (type === "prestige") {
+          osc.type = "sawtooth"; osc.frequency.setValueAtTime(160, now); osc.frequency.exponentialRampToValueAtTime(740, now + 0.45);
+          gain.gain.setValueAtTime(0.2, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.5); osc.start(now); osc.stop(now + 0.5);
+        } else {
+          osc.type = "sine"; osc.frequency.setValueAtTime(520, now);
+          gain.gain.setValueAtTime(0.08, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06); osc.start(now); osc.stop(now + 0.06);
+        }
+      } catch (e) {}
+    }
+
+    const canvas = document.getElementById("fxCanvas"), ctx = canvas.getContext("2d");
+    let particles = [], stars = [];
+    function resizeCanvas() {
+      canvas.width = window.innerWidth; canvas.height = window.innerHeight; stars = [];
+      for (let i = 0; i < 45; i++) stars.push({ x: Math.random() * canvas.width, y: Math.random() * canvas.height, r: Math.random() * 1.6 + 0.4, speed: Math.random() * 0.25 + 0.05, alpha: Math.random() * 0.6 + 0.2 });
+    }
+    window.addEventListener("resize", resizeCanvas); resizeCanvas();
+
+    function spawnTapParticles(x, y, isCrit) {
+      const count = isCrit ? 14 : 7;
+      for (let i = 0; i < count; i++) {
+        const a = (Math.PI * 2 * i) / count + (Math.random() * 0.4), sp = (isCrit ? 3.5 : 2.2) + Math.random() * 2.5;
+        particles.push({ x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1.0, decay: 0.03 + Math.random() * 0.02, size: isCrit ? 4 : 2.8, color: isCrit ? "#fbbf24" : "#38bdf8" });
+      }
+    }
+
+    function renderCanvasLoop() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      for (let i = 0; i < stars.length; i++) {
+        const s = stars[i]; s.y -= s.speed; if (s.y < 0) { s.y = canvas.height; s.x = Math.random() * canvas.width; }
+        ctx.fillStyle = "rgba(186, 230, 253, " + s.alpha + ")"; ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill();
+      }
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i]; p.x += p.vx; p.y += p.vy; p.vy += 0.06; p.life -= p.decay;
+        if (p.life <= 0) { particles.splice(i, 1); continue; }
+        ctx.globalAlpha = p.life; ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalAlpha = 1; requestAnimationFrame(renderCanvasLoop);
+    }
+    requestAnimationFrame(renderCanvasLoop);
+
+    const coreBtn = document.getElementById("coreBtn");
+    coreBtn.addEventListener("pointerdown", function(e) {
+      if (e && e.cancelable) e.preventDefault();
+      const now = Date.now();
+      comboValue = (now - lastTapTime < 450) ? Math.min(100, comboValue + 9) : Math.max(0, comboValue - 10);
+      lastTapTime = now;
+
+      const isCrit = Math.random() < getCritChance();
+      let gain = getEffectiveTapPower();
+      if (isCrit) { gain *= getCritMultiplier(); state.critTaps++; playSound("crit"); } else { playSound("tap"); }
+
+      state.energy += gain; state.runEnergy += gain; state.lifetimeEnergy += gain; state.totalTaps++;
+
+      if (bossActive) {
+        bossHP -= gain;
+        if (bossHP <= 0) {
+          bossActive = false; document.getElementById("bossPanel").style.display = "none";
+          const dmR = 1 + Math.floor(state.rebirths * 0.5), enR = Math.max(1000, getEffectiveCPS() * 40);
+          state.darkMatter += dmR; state.energy += enR; state.runEnergy += enR; state.lifetimeEnergy += enR;
+          playSound("prestige"); showToast("🏆 Boss Defeated! +" + dmR + " DM & +" + formatNumber(enR) + " Energy!");
+        } else { document.getElementById("bossFill").style.width = Math.max(0, (bossHP / bossMaxHP) * 100) + "%"; }
+      }
+
+      const rect = coreBtn.getBoundingClientRect();
+      const cx = (e && e.clientX) ? e.clientX : rect.left + rect.width / 2;
+      const cy = (e && e.clientY) ? e.clientY : rect.top + rect.height / 2;
+      spawnFloatingNumber(cx, cy, "+" + formatNumber(gain) + (isCrit ? "!" : ""), isCrit);
+      spawnTapParticles(cx, cy, isCrit);
+      updateHUD(); updateUpgradeCards();
+    });
+
+    function spawnFloatingNumber(x, y, text, isCrit) {
+      const el = document.createElement("div"); el.className = "float-num" + (isCrit ? " crit" : ""); el.innerText = text;
+      el.style.left = (x - 24 + (Math.random() - 0.5) * 34) + "px"; el.style.top = (y - 24) + "px";
+      document.body.appendChild(el); setTimeout(function() { el.remove(); }, 750);
+    }
+
+    function setBulk(mode) {
+      bulkMode = mode;
+      document.querySelectorAll(".bulk-btn").forEach(function(b) { b.classList.remove("active"); });
+      document.getElementById("bulk-" + mode).classList.add("active");
+      playSound("ui"); updateUpgradeCards();
+    }
+
+    function buyUpgrade(id) {
+      const upg = UPGRADE_CATALOG.find(function(u) { return u.id === id; }); if (!upg) return;
+      const info = getBulkPurchaseInfo(upg);
+      if (state.energy >= info.cost && info.qty > 0) { state.energy -= info.cost; state.upgrades[id] += info.qty; playSound("buy"); updateOrbitDots(); updateAllUI(); }
+    }
+
+    function buyPerk(id) {
+      const perk = PRESTIGE_PERKS.find(function(p) { return p.id === id; }); if (!perk) return;
+      const lvl = state.perks[id]; if (lvl >= perk.maxLevel) return;
+      const cost = Math.floor(perk.baseCost * Math.pow(perk.costMult, lvl));
+      if (state.darkMatter >= cost) { state.darkMatter -= cost; state.perks[id]++; playSound("buy"); updateAllUI(); }
+    }
+
+    function triggerPrestige() {
+      const pendingDM = getPendingDarkMatter(); if (pendingDM <= 0) return;
+      state.darkMatter += pendingDM; state.rebirths++;
+      const se = state.perks.starter_boost * 2500;
+      state.energy = se; state.runEnergy = se;
+      UPGRADE_CATALOG.forEach(function(u) { state.upgrades[u.id] = 0; });
+      comboValue = 0; playSound("prestige"); showToast("🔮 Reborn! +" + formatNumber(pendingDM) + " Dark Matter");
+      updateOrbitDots(); saveGame(); updateAllUI();
+    }
+
+    function claimCreatorBoost() { frenzyTimeLeft = Math.max(frenzyTimeLeft, 30); playSound("comet"); showToast("🔥 @KlayJES_GAMING Boost: 30s 3x Frenzy!"); }
+
+    function spawnGoldenComet() {
+      if (activeCometEl) return;
+      const comet = document.createElement("button"); comet.className = "golden-comet"; comet.innerText = "☄️";
+      comet.style.left = Math.max(20, Math.random() * Math.max(40, window.innerWidth - 74)) + "px";
+      comet.style.top = Math.max(80, Math.random() * Math.max(100, window.innerHeight - 160)) + "px";
+      comet.addEventListener("pointerdown", function(e) {
+        e.stopPropagation();
+        const ib = Math.max(250, getEffectiveCPS() * 25 + getEffectiveTapPower() * 30);
+        state.energy += ib; state.runEnergy += ib; state.lifetimeEnergy += ib; state.cometsCaught++;
+        frenzyTimeLeft = 15 + (state.perks.comet_magnet * 4);
+        playSound("comet"); spawnFloatingNumber(e.clientX || 150, e.clientY || 250, "COMET +" + formatNumber(ib) + "!", true);
+        showToast("☄️ Comet Frenzy: 3x Production!"); comet.remove(); activeCometEl = null; updateAllUI();
+      });
+      document.body.appendChild(comet); activeCometEl = comet;
+      setTimeout(function() { if (activeCometEl === comet) { comet.remove(); activeCometEl = null; } }, (8 + state.perks.comet_magnet * 2) * 1000);
+    }
+
+    function startBossRaid() {
+      if (bossActive) return;
+      bossActive = true; bossMaxHP = Math.max(25, Math.floor(getEffectiveTapPower() * 22)); bossHP = bossMaxHP; bossTimer = 15;
+      document.getElementById("bossFill").style.width = "100%";
+      document.getElementById("bossPanel").style.display = "block";
+      showToast("👾 BOSS RAID! Tap fast to shatter the Void Titan!");
+    }
+
+    function claimDailyReward() {
+      const today = new Date().toDateString();
+      if (state.lastDailyDate === today) { showToast("⏳ Already claimed today! Come back tomorrow."); return; }
+      state.lastDailyDate = today; state.dailyStreak = (state.dailyStreak || 0) + 1;
+      const bDM = Math.min(10, state.dailyStreak), bEn = Math.max(2500, getEffectiveCPS() * 60);
+      state.darkMatter += bDM; state.energy += bEn; state.runEnergy += bEn; state.lifetimeEnergy += bEn;
+      playSound("comet"); showToast("🎁 Day " + state.dailyStreak + ": +" + bDM + " DM & +" + formatNumber(bEn) + " Energy!");
+      saveGame(); updateAllUI();
+    }
+
+    function redeemPromo() {
+      const input = document.getElementById("promoInput");
+      const rawVal = (input.value || "").trim();
+      const code = rawVal.toUpperCase();
+      if (!code) return;
+      if (code === OWNER_SECRET_CODE) {
+        state.isOwnerUnlocked = true; saveGame(); input.value = "";
+        showOwnerAdminButton(); toggleAdminPanel(true); showToast("🔓 Owner Admin Unlocked!");
+        return;
+      }
+      if (state.redeemedCodes.indexOf(code) !== -1) { showToast("⚠️ Code already redeemed!"); return; }
+      if (code === "KLAY" || code === "KLAYJES") {
+        state.redeemedCodes.push(code); state.darkMatter += 5; state.energy += 5000; state.runEnergy += 5000; state.lifetimeEnergy += 5000;
+        playSound("comet"); showToast("🎉 Redeemed! +5 Dark Matter & +5,000 Energy!"); input.value = ""; saveGame(); updateAllUI();
+      } else { showToast("❌ Invalid Promo Code"); }
+    }
+
+    function switchTab(tabName) {
+      document.querySelectorAll(".nav-tab").forEach(function(b) { b.classList.toggle("active", b.getAttribute("data-tab") === tabName); });
+      document.querySelectorAll(".tab-pane").forEach(function(p) { p.classList.toggle("active", p.id === "tab-" + tabName); });
+      playSound("ui"); updateAllUI();
+    }
+
+    function updateOrbitDots() {
+      const ring = document.getElementById("orbitRing"); let ac = 0;
+      UPGRADE_CATALOG.forEach(function(u) { if (u.type === "auto") ac += state.upgrades[u.id]; });
+      const dots = Math.min(16, ac); ring.innerHTML = "";
+      for (let i = 0; i < dots; i++) {
+        const a = (2 * Math.PI * i) / dots, d = document.createElement("div"); d.className = "orbit-dot";
+        d.style.left = (87 + Math.cos(a) * 92) + "px"; d.style.top = (87 + Math.sin(a) * 92) + "px"; ring.appendChild(d);
+      }
+    }
+
+    function buildUpgradeCards() {
+      let h = "";
+      UPGRADE_CATALOG.forEach(function(u) {
+        h += '<button class="upgrade-card" id="card-' + u.id + '" onclick="buyUpgrade(\'' + u.id + '\')"><div class="upg-left"><div class="upg-emoji">' + u.emoji + '</div><div class="upg-details"><div class="upg-title-row"><span class="upg-name">' + u.name + '</span><span class="upg-lvl" id="lvl-' + u.id + '">Lvl 0</span></div><div class="upg-effect">' + u.desc + '</div></div></div><div class="upg-cost-box"><span id="cost-' + u.id + '">15</span><span class="upg-buy-qty" id="qty-' + u.id + '">Buy 1x</span></div></button>';
+      });
+      document.getElementById("upgradeList").innerHTML = h;
+    }
+
+    function updateUpgradeCards() {
+      UPGRADE_CATALOG.forEach(function(u) {
+        const info = getBulkPurchaseInfo(u), c = document.getElementById("card-" + u.id); if (!c) return;
+        document.getElementById("lvl-" + u.id).innerText = "Lvl " + state.upgrades[u.id];
+        document.getElementById("cost-" + u.id).innerText = formatNumber(info.cost);
+        document.getElementById("qty-" + u.id).innerText = "Buy " + info.qty + "x";
+        c.disabled = state.energy < info.cost;
+      });
+    }
+
+    function buildPerkCards() {
+      let h = "";
+      PRESTIGE_PERKS.forEach(function(p) {
+        h += '<button class="upgrade-card" id="perk-' + p.id + '" onclick="buyPerk(\'' + p.id + '\')"><div class="upg-left"><div class="upg-emoji">' + p.emoji + '</div><div class="upg-details"><div class="upg-title-row"><span class="upg-name">' + p.name + '</span><span class="upg-lvl" id="plvl-' + p.id + '">0/' + p.maxLevel + '</span></div><div class="upg-effect">' + p.desc + '</div></div></div><div class="upg-cost-box" style="border-color:rgba(192,132,252,0.45);color:#e9d5ff;background:rgba(168,85,247,0.16);"><span id="pcost-' + p.id + '">2 DM</span></div></button>';
+      });
+      document.getElementById("perkList").innerHTML = h;
+    }
+
+    function updatePrestigeUI() {
+      const p = getPendingDarkMatter();
+      document.getElementById("prestigeGainText").innerText = "+" + formatNumber(p) + " Dark Matter";
+      const btn = document.getElementById("prestigeBtn"); btn.disabled = p <= 0;
+      btn.innerText = p > 0 ? "Rebirth Now (+" + formatNumber(p) + " DM)" : "Rebirth Locked (Need 100K Run Energy)";
+      PRESTIGE_PERKS.forEach(function(pk) {
+        const l = state.perks[pk.id], c = document.getElementById("perk-" + pk.id); if (!c) return;
+        document.getElementById("plvl-" + pk.id).innerText = l + "/" + pk.maxLevel;
+        if (l >= pk.maxLevel) { document.getElementById("pcost-" + pk.id).innerText = "MAXED"; c.disabled = true; }
+        else { const cost = Math.floor(pk.baseCost * Math.pow(pk.costMult, l)); document.getElementById("pcost-" + pk.id).innerText = cost + " DM"; c.disabled = state.darkMatter < cost; }
+      });
+    }
+
+    function buildAchievementCards() {
+      let h = "";
+      ACHIEVEMENTS.forEach(function(a) {
+        h += '<div class="ach-card" id="ach-' + a.id + '"><div class="ach-top"><span class="ach-icon">' + a.icon + '</span><span class="ach-name">' + a.name + '</span></div><div class="ach-desc">' + a.desc + '</div></div>';
+      });
+      document.getElementById("achievementGrid").innerHTML = h;
+    }
+
+    function checkAchievements() {
+      let nu = false;
+      ACHIEVEMENTS.forEach(function(a) {
+        if (state.unlockedAchievements.indexOf(a.id) === -1 && a.check(state)) { state.unlockedAchievements.push(a.id); nu = true; showToast("🏆 Unlocked: " + a.name + " (+2% All Output)"); playSound("comet"); }
+        const c = document.getElementById("ach-" + a.id); if (c) c.classList.toggle("unlocked", state.unlockedAchievements.indexOf(a.id) !== -1);
+      });
+      document.getElementById("achCounterHeading").innerText = "Unlocked: " + state.unlockedAchievements.length + " / " + ACHIEVEMENTS.length + " (+" + (state.unlockedAchievements.length * 2) + "% Production)";
+      if (nu) saveGame();
+    }
+
+    function updateStatsUI() {
+      const rows = [
+        ["Current Run Energy", formatNumber(state.runEnergy)], ["Lifetime Energy Earned", formatNumber(state.lifetimeEnergy)],
+        ["Dark Matter Shards", formatNumber(state.darkMatter)], ["Total Production Multiplier", getGlobalMultiplier().toFixed(2) + "x"],
+        ["Total Core Taps", state.totalTaps.toLocaleString()], ["Critical Hits Landed", state.critTaps.toLocaleString()],
+        ["Critical Chance / Multiplier", Math.round(getCritChance() * 100) + "% / " + getCritMultiplier() + "x"],
+        ["Golden Comets Caught", state.cometsCaught.toLocaleString()], ["Total Rebirths", state.rebirths.toLocaleString()],
+        ["Total Upgrades Owned", getTotalUpgradeLevels().toLocaleString()]
+      ];
+      let h = ""; rows.forEach(function(r) { h += '<div class="stat-row"><span>' + r[0] + '</span><span>' + r[1] + '</span></div>'; });
+      document.getElementById("statsContainer").innerHTML = h;
+    }
+
+    function updateHUD() {
+      document.getElementById("energyDisplay").innerText = formatNumber(state.energy);
+      document.getElementById("tapPowerDisplay").innerText = "+" + formatNumber(getEffectiveTapPower());
+      document.getElementById("cpsDisplay").innerText = "+" + formatNumber(getEffectiveCPS()) + "/s";
+      document.getElementById("dmDisplay").innerText = "🔮 " + formatNumber(state.darkMatter) + " DM";
+      document.getElementById("comboFill").style.width = comboValue + "%";
+      document.getElementById("comboLabel").innerText = comboValue > 5 ? "🔥 COMBO BOOST: " + getComboMultiplier().toFixed(2) + "x TAP" : "Tap Fast for Combo Bonus";
+      const buffBar = document.getElementById("buffBar");
+      if (frenzyTimeLeft > 0) {
+        buffBar.style.display = "block"; document.getElementById("buffTimer").innerText = Math.ceil(frenzyTimeLeft);
+        coreBtn.classList.add("frenzy-mode"); document.getElementById("coreIcon").innerText = "🌟";
+      } else {
+        buffBar.style.display = "none"; coreBtn.classList.remove("frenzy-mode");
+        let skin = CORE_EVOLUTIONS[0];
+        for (let i = 0; i < CORE_EVOLUTIONS.length; i++) { if (state.lifetimeEnergy >= CORE_EVOLUTIONS[i].min) skin = CORE_EVOLUTIONS[i]; }
+        document.getElementById("coreIcon").innerText = skin.icon; coreBtn.style.borderColor = skin.border; coreBtn.style.background = skin.bg;
+      }
+    }
+
+    function updateAllUI() { updateHUD(); updateUpgradeCards(); updatePrestigeUI(); checkAchievements(); updateStatsUI(); }
+
+    let toastTimeout = null;
+    function showToast(msg) {
+      const el = document.getElementById("toastEl"); el.innerText = msg; el.classList.add("show");
+      clearTimeout(toastTimeout); toastTimeout = setTimeout(function() { el.classList.remove("show"); }, 2600);
+    }
+
+    // Setup Boss Bar, Promo Box, Daily Reward, and Owner-Only Admin Panel
+    (function initExtras() {
+      const stage = document.querySelector(".core-stage");
+      const bossBar = document.createElement("div"); bossBar.id = "bossPanel";
+      bossBar.style.cssText = "display:none; width:240px; margin-bottom:10px; background:rgba(248,113,113,0.18); border:1px solid #f87171; border-radius:10px; padding:6px 10px; text-align:center;";
+      bossBar.innerHTML = '<div id="bossTitle" style="font-size:11px;font-weight:900;color:#fca5a5;">👾 VOID TITAN (15s)</div><div style="width:100%;height:7px;background:rgba(0,0,0,0.4);border-radius:99px;margin-top:4px;overflow:hidden;"><div id="bossFill" style="width:100%;height:100%;background:linear-gradient(90deg,#ef4444,#f59e0b);transition:width 0.1s;"></div></div>';
+      stage.insertBefore(bossBar, stage.firstChild);
+
+      const statsTab = document.getElementById("tab-stats"), dangerBtn = statsTab.querySelector(".danger-btn");
+      const promoBox = document.createElement("div"); promoBox.style.marginTop = "14px";
+      promoBox.innerHTML = '<div class="section-heading">Creator Promo Code</div><div style="display:flex;gap:8px;"><input id="promoInput" type="text" placeholder="Enter code (try: KLAY)" style="flex:1;padding:10px;border-radius:9px;border:1px solid #2c355c;background:#1b2038;color:#fff;font-weight:700;" /><button onclick="redeemPromo()" style="padding:10px 14px;border-radius:9px;border:none;background:#38bdf8;color:#082f49;font-weight:900;">Redeem</button></div>';
+      statsTab.insertBefore(promoBox, dangerBtn);
+
+      const dailyBtn = document.createElement("button"); dailyBtn.onclick = claimDailyReward;
+      dailyBtn.style.cssText = "width:100%;margin-top:10px;padding:12px;border-radius:10px;border:none;background:linear-gradient(90deg,#10b981,#059669);color:#fff;font-weight:900;font-size:13px;cursor:pointer;";
+      dailyBtn.innerText = "🎁 Claim Daily Supply Drop";
+      statsTab.insertBefore(dailyBtn, dangerBtn);
+
+      const modal = document.createElement("div"); modal.id = "adminModal";
+      modal.style.cssText = "display:none;position:fixed;inset:0;z-index:999;background:rgba(9,10,18,0.92);backdrop-filter:blur(6px);padding:20px;overflow-y:auto;align-items:center;justify-content:center;";
+      modal.innerHTML =
+        '<div style="width:100%;max-width:420px;background:#131626;border:2px solid #38bdf8;border-radius:16px;padding:18px;color:#f8fafc;">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;"><span style="font-size:16px;font-weight:900;color:#38bdf8;">🛠️ @KlayJES_GAMING ADMIN</span><button onclick="toggleAdminPanel(false)" style="background:#ef4444;border:none;color:#fff;font-weight:900;border-radius:8px;padding:6px 10px;">✕ Close</button></div>' +
+          '<div style="font-size:11px;font-weight:800;color:#94a3b8;margin-bottom:6px;">ADD CUSTOM CLICKS</div>' +
+          '<div style="display:flex;gap:8px;margin-bottom:12px;"><input id="adminClicksInput" type="number" value="1000" style="flex:1;padding:9px;border-radius:8px;border:1px solid #2c355c;background:#1b2038;color:#fff;font-weight:800;" /><button onclick="adminAddClicks()" style="padding:9px 14px;border-radius:8px;border:none;background:#38bdf8;color:#082f49;font-weight:900;">+ Add Clicks</button></div>' +
+          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;">' +
+            '<button onclick="adminAddEnergy(1000000)" style="padding:10px;border-radius:8px;border:1px solid #2c355c;background:#1b2038;color:#4ade80;font-weight:800;">+1M Energy</button>' +
+            '<button onclick="adminAddEnergy(1000000000)" style="padding:10px;border-radius:8px;border:1px solid #2c355c;background:#1b2038;color:#4ade80;font-weight:800;">+1B Energy</button>' +
+            '<button onclick="adminAddDM(50)" style="padding:10px;border-radius:8px;border:1px solid #2c355c;background:#1b2038;color:#c084fc;font-weight:800;">+50 Dark Matter</button>' +
+            '<button onclick="adminAddDM(500)" style="padding:10px;border-radius:8px;border:1px solid #2c355c;background:#1b2038;color:#c084fc;font-weight:800;">+500 Dark Matter</button>' +
+            '<button onclick="adminSpawnComet()" style="padding:10px;border-radius:8px;border:none;background:#d97706;color:#fff;font-weight:900;">☄️ Spawn Comet</button>' +
+            '<button onclick="adminSpawnBoss()" style="padding:10px;border-radius:8px;border:none;background:#b91c1c;color:#fff;font-weight:900;">👾 Spawn Boss</button>' +
+          '</div>' +
+          '<button onclick="adminTriggerFrenzy()" style="width:100%;padding:10px;margin-bottom:8px;border-radius:8px;border:1px solid #fbbf24;background:rgba(251,191,36,0.16);color:#fbbf24;font-weight:900;">⚡ 60s 3x Frenzy</button>' +
+          '<button onclick="adminUnlockAllAchievements()" style="width:100%;padding:10px;margin-bottom:8px;border-radius:8px;border:none;background:#059669;color:#fff;font-weight:900;">🏆 Unlock All 18 Achievements</button>' +
+          '<button onclick="adminMaxUpgrades()" style="width:100%;padding:10px;border-radius:8px;border:1px solid #38bdf8;background:rgba(56,189,248,0.14);color:#38bdf8;font-weight:900;">🚀 +25 Levels All Upgrades</button>' +
+        '</div>';
+      document.body.appendChild(modal);
+
+      if (window.location.search.indexOf("admin=" + OWNER_SECRET_CODE) !== -1) { state.isOwnerUnlocked = true; saveGame(); }
+      if (state.isOwnerUnlocked) showOwnerAdminButton();
+    })();
+
+    function showOwnerAdminButton() {
+      if (document.getElementById("ownerAdminBtn")) return;
+      const statsTab = document.getElementById("tab-stats"), adminBtn = document.createElement("button");
+      adminBtn.id = "ownerAdminBtn"; adminBtn.onclick = function() { toggleAdminPanel(true); };
+      adminBtn.style.cssText = "width:100%;margin-top:10px;padding:11px;border-radius:10px;border:1px solid #38bdf8;background:rgba(56,189,248,0.14);color:#38bdf8;font-weight:900;font-size:13px;cursor:pointer;";
+      adminBtn.innerText = "🛠️ Open Admin Panel";
+      statsTab.insertBefore(adminBtn, statsTab.querySelector(".danger-btn"));
+    }
+
+    function toggleAdminPanel(show) { document.getElementById("adminModal").style.display = show ? "flex" : "none"; playSound("ui"); }
+    function adminAddClicks() { const a = Math.max(1, parseInt(document.getElementById("adminClicksInput").value, 10) || 1), e = a * getEffectiveTapPower(); state.totalTaps += a; state.energy += e; state.runEnergy += e; state.lifetimeEnergy += e; playSound("buy"); showToast("🛠️ +" + a.toLocaleString() + " Clicks!"); saveGame(); updateAllUI(); }
+    function adminAddEnergy(a) { state.energy += a; state.runEnergy += a; state.lifetimeEnergy += a; playSound("buy"); showToast("🛠️ +" + formatNumber(a) + " Energy!"); saveGame(); updateAllUI(); }
+    function adminAddDM(a) { state.darkMatter += a; playSound("comet"); showToast("🛠️ +" + formatNumber(a) + " Dark Matter!"); saveGame(); updateAllUI(); }
+    function adminSpawnComet() { toggleAdminPanel(false); spawnGoldenComet(); showToast("☄️ Golden Comet Spawned!"); }
+    function adminSpawnBoss() { toggleAdminPanel(false); startBossRaid(); }
+    function adminTriggerFrenzy() { frenzyTimeLeft += 60; playSound("comet"); showToast("⚡ +60s Frenzy Activated!"); updateAllUI(); }
+    function adminUnlockAllAchievements() { ACHIEVEMENTS.forEach(function(a) { if (state.unlockedAchievements.indexOf(a.id) === -1) state.unlockedAchievements.push(a.id); }); playSound("prestige"); showToast("🏆 All Achievements Unlocked!"); saveGame(); updateAllUI(); }
+    function adminMaxUpgrades() { UPGRADE_CATALOG.forEach(function(u) { state.upgrades[u.id] += 25; }); playSound("buy"); updateOrbitDots(); showToast("🚀 +25 Levels Added!"); saveGame(); updateAllUI(); }
+
+    setInterval(function() {
+      const cps = getEffectiveCPS();
+      if (cps > 0) { const e = cps * 0.1; state.energy += e; state.runEnergy += e; state.lifetimeEnergy += e; }
+      if (comboValue > 0 && Date.now() - lastTapTime > 500) comboValue = Math.max(0, comboValue - 3.5);
+      if (frenzyTimeLeft > 0) frenzyTimeLeft = Math.max(0, frenzyTimeLeft - 0.1);
+      if (bossActive) {
+        bossTimer -= 0.1; document.getElementById("bossTitle").innerText = "👾 VOID TITAN (" + Math.ceil(bossTimer) + "s)";
+        if (bossTimer <= 0) { bossActive = false; document.getElementById("bossPanel").style.display = "none"; showToast("💨 Void Titan escaped!"); }
+      }
+      nextCometTimer -= 0.1;
+      if (nextCometTimer <= 0) { spawnGoldenComet(); nextCometTimer = (25 + Math.random() * 20) * Math.max(0.4, 1 - state.perks.comet_magnet * 0.15); }
+      updateHUD(); updateUpgradeCards(); checkAchievements();
+    }, 100);
+
+    setInterval(function() { saveGame(); updatePrestigeUI(); updateStatsUI(); }, 5000);
+    setInterval(startBossRaid, 90000);
+
+    (function checkOffline() {
+      const sec = Math.floor((Date.now() - state.lastSavedAt) / 1000), cps = getEffectiveCPS();
+      if (sec >= 15 && cps > 0) {
+        const gain = Math.floor(cps * Math.min(sec, 28800) * 0.5);
+        if (gain > 0) { state.energy += gain; state.runEnergy += gain; state.lifetimeEnergy += gain; setTimeout(function() { showToast("💤 Offline Gain: +" + formatNumber(gain) + " Energy"); }, 600); }
+      }
+    })();
+
+    document.getElementById("soundToggleBtn").innerText = state.soundEnabled ? "🔊 SFX" : "🔇 Mute";
+    buildUpgradeCards(); buildPerkCards(); buildAchievementCards(); updateOrbitDots(); updateAllUI();
+  </script>
+</body>
+</html>
