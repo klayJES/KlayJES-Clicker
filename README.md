@@ -2,7 +2,7 @@
 
 The official space-themed incremental clicker web game by **KlayJES**! Charge the Cosmic Core, chain rapid tap combos, battle Void Titans, and collapse your reactor to harvest Dark Matter.
 
-🔗 **Play Live:** `https://vercel.app`  
+🔗 **Play Live:** `https://KlayJES-Clicker.vercel.app`  
 🌐 **KlayJES Universe:** [klayjesuniverse.com](https://klayjesuniverse.com)  
 📺 **YouTube:** [@KlayJES_GAMING](https://youtube.com)
 
